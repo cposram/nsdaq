@@ -3,83 +3,128 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>期貨即時監控</title>
+    <title>MNQ 監控站 - Yahoo穩定版</title>
     <style>
         :root {
-            --bg: #0f172a; --card: #1e293b; --text: #f8fafc;
-            --up: #f87171; --down: #4ade80; --accent: #38bdf8;
+            --bg: #0d1117; --card: #161b22; --text: #c9d1d9;
+            --up: #f85149; --down: #3fb950; --accent: #58a6ff;
         }
-        body { background: var(--bg); color: var(--text); font-family: sans-serif; display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; }
-        .container { width: 90%; max-width: 420px; text-align: center; }
-        .card { background: var(--card); border-radius: 15px; padding: 20px; margin-bottom: 15px; display: flex; justify-content: space-between; align-items: center; border: 1px solid #334155; }
-        .name { font-weight: bold; font-size: 1.1rem; text-align: left; }
-        .id { color: #94a3b8; font-size: 0.8rem; }
-        .price { font-size: 1.8rem; font-weight: 800; font-family: monospace; }
-        .rate { font-size: 0.9rem; margin-top: 4px; font-weight: bold; }
-        .up { color: var(--up); } .down { color: var(--down); }
-        button { background: var(--accent); color: var(--bg); border: none; width: 100%; padding: 12px; border-radius: 10px; font-weight: bold; cursor: pointer; }
-        .status { font-size: 11px; color: #475569; margin-top: 10px; }
+        body { 
+            background: var(--bg); color: var(--text); font-family: -apple-system, sans-serif; 
+            display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; 
+        }
+        .container { width: 95%; max-width: 420px; text-align: center; }
+        .card { 
+            background: var(--card); border-radius: 12px; padding: 20px; margin-bottom: 15px; 
+            display: flex; justify-content: space-between; align-items: center;
+            border: 1px solid #30363d; box-shadow: 0 4px 12px rgba(0,0,0,0.3);
+        }
+        .symbol { text-align: left; }
+        .symbol-name { font-size: 1.1rem; font-weight: bold; color: #fff; }
+        .symbol-id { font-size: 0.8rem; color: #8b949e; margin-top: 4px; }
+        .price-info { text-align: right; }
+        .price { font-size: 1.8rem; font-weight: 800; font-family: 'JetBrains Mono', monospace; }
+        .change { font-size: 1rem; font-weight: bold; margin-top: 2px; }
+        
+        /* 漲跌狀態 */
+        .up { color: var(--up); }
+        .down { color: var(--down); }
+        
+        /* 刷新時的閃爍效果 */
+        @keyframes flash { 0% { opacity: 1; } 50% { opacity: 0.4; } 100% { opacity: 1; } }
+        .refreshing { animation: flash 0.4s ease-in-out; }
+
+        button { 
+            background: var(--accent); color: white; border: none; width: 100%; padding: 12px; 
+            border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 1rem; transition: 0.2s;
+        }
+        button:active { transform: scale(0.98); }
+        .footer { font-size: 11px; color: #484f58; margin-top: 15px; }
     </style>
 </head>
 <body>
 <div class="container">
-    <h2 style="color:var(--accent)">趨勢觀測站</h2>
-    <div id="m1nq-box" class="card">
-        <div><div class="name">微型那斯達克</div><div class="id">M1NQ&</div></div>
-        <div style="text-align:right"><div id="m1nq-p" class="price">----</div><div id="m1nq-r" class="rate">--%</div></div>
+    <h2 style="color:var(--accent); margin-bottom: 25px;">📊 核心監控看板</h2>
+    
+    <div class="card">
+        <div class="symbol">
+            <div class="symbol-name">微型那斯達克</div>
+            <div class="symbol-id">MNQ=F (CME)</div>
+        </div>
+        <div class="price-info">
+            <div id="mnq-p" class="price">----</div>
+            <div id="mnq-r" class="change">--%</div>
+        </div>
     </div>
-    <div id="stwn-box" class="card">
-        <div><div class="name">富台指</div><div class="id">STWN&</div></div>
-        <div style="text-align:right"><div id="stwn-p" class="price">----</div><div id="stwn-r" class="rate">--%</div></div>
+
+    <div class="card">
+        <div class="symbol">
+            <div class="symbol-name">富台指</div>
+            <div class="symbol-id">TWN=F (SGX)</div>
+        </div>
+        <div class="price-info">
+            <div id="twn-p" class="price">----</div>
+            <div id="twn-r" class="change">--%</div>
+        </div>
     </div>
-    <button id="btn" onclick="update()">立即重新整理</button>
-    <div id="ts" class="status">等待更新...</div>
+
+    <button id="refresh-btn" onclick="fetchAll()">手動刷新數據</button>
+    <div class="footer" id="status">正在從 Yahoo Finance 獲取數據...</div>
 </div>
 
 <script>
-async function update() {
-    const btn = document.getElementById('btn');
-    btn.innerText = "讀取中..."; btn.disabled = true;
-    
-    const targets = [
-        {id:'m1nq', url:'https://www.wantgoo.com/global/m1nq&'},
-        {id:'stwn', url:'https://www.wantgoo.com/global/stwn&'}
-    ];
-
-    for (let t of targets) {
+    async function fetchYahooData(symbol, pId, rId) {
         try {
-            // 使用不同的代理伺服器接口嘗試繞過限制
-            const proxy = `https://api.allorigins.win/get?url=${encodeURIComponent(t.url + '?t=' + Date.now())}`;
-            const res = await fetch(proxy);
-            const json = await res.json();
-            const doc = new DOMParser().parseFromString(json.contents, 'text/html');
+            // 使用 corsproxy.io + timestamp 徹底解決快取與連線問題
+            const url = `https://corsproxy.io/?${encodeURIComponent('https://query1.finance.yahoo.com/v8/finance/chart/' + symbol + '?interval=1m&range=1d&t=' + Date.now())}`;
+            const res = await fetch(url);
+            const data = await res.json();
+            const meta = data.chart.result[0].meta;
+            
+            const price = meta.regularMarketPrice;
+            const prevClose = meta.chartPreviousClose;
+            const diff = (price - prevClose).toFixed(2);
+            const percent = ((diff / prevClose) * 100).toFixed(2);
 
-            // 根據你提供的截圖精準抓取屬性
-            const p = doc.querySelector('[c-model="close"], .deal')?.innerText.trim();
-            const r = doc.querySelector('[c-model="changeRate"], .chg-rate')?.innerText.trim();
-            const c = doc.querySelector('[c-model="change"], .chg')?.innerText.trim();
+            const pEl = document.getElementById(pId);
+            const rEl = document.getElementById(rId);
 
-            if (p) {
-                const pEl = document.getElementById(t.id+'-p');
-                const rEl = document.getElementById(t.id+'-r');
-                pEl.innerText = p;
-                rEl.innerText = r;
-                
-                // 判斷漲跌 (截圖顯示負號為跌)
-                const isDown = c.includes('-');
-                pEl.className = `price ${isDown ? 'down' : 'up'}`;
-                rEl.className = `rate ${isDown ? 'down' : 'up'}`;
-            }
+            // 數據更新時的視覺動畫
+            pEl.classList.add('refreshing');
+            setTimeout(() => pEl.classList.remove('refreshing'), 400);
+
+            pEl.innerText = price.toLocaleString(undefined, {minimumFractionDigits: 2});
+            rEl.innerText = `${diff > 0 ? '+' : ''}${diff} (${percent}%)`;
+
+            // 顏色判斷
+            const colorClass = diff >= 0 ? 'up' : 'down';
+            pEl.className = 'price ' + colorClass;
+            rEl.className = 'change ' + colorClass;
+
         } catch (e) {
-            document.getElementById(t.id+'-p').innerText = "超時";
+            console.error(symbol + " fetch error:", e);
+            document.getElementById(pId).innerText = "連線失敗";
         }
     }
-    document.getElementById('ts').innerText = "最後更新: " + new Date().toLocaleTimeString();
-    btn.innerText = "立即重新整理"; btn.disabled = false;
-}
-window.onload = update;
-// 每 30 秒自動試一次
-setInterval(update, 30000);
+
+    async function fetchAll() {
+        const btn = document.getElementById('refresh-btn');
+        btn.innerText = "更新中...";
+        btn.disabled = true;
+
+        await Promise.all([
+            fetchYahooData('MNQ=F', 'mnq-p', 'mnq-r'),
+            fetchYahooData('TWN=F', 'twn-p', 'twn-r')
+        ]);
+
+        document.getElementById('status').innerText = "最後更新: " + new Date().toLocaleTimeString();
+        btn.innerText = "手動刷新數據";
+        btn.disabled = false;
+    }
+
+    // 初始化與自動重新整理 (15秒更新一次)
+    window.onload = fetchAll;
+    setInterval(fetchAll, 15000); 
 </script>
 </body>
 </html>
