@@ -3,182 +3,83 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>我的投資監控板 - 玩股網即時行情</title>
+    <title>期貨即時監控</title>
     <style>
         :root {
-            --bg-color: #0f172a;
-            --card-bg: #1e293b;
-            --text-main: #f8fafc;
-            --text-sub: #94a3b8;
-            --up-color: #ef4444; /* 跌 */
-            --down-color: #22c55e; /* 漲 - 採用國際/台灣習慣調整 */
-            --accent: #38bdf8;
+            --bg: #0f172a; --card: #1e293b; --text: #f8fafc;
+            --up: #f87171; --down: #4ade80; --accent: #38bdf8;
         }
-
-        body {
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-            background-color: var(--bg-color);
-            color: var(--text-main);
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            min-height: 100vh;
-            margin: 0;
-        }
-
-        .container {
-            width: 90%;
-            max-width: 500px;
-        }
-
-        header {
-            text-align: center;
-            margin-bottom: 2rem;
-        }
-
-        h1 { font-size: 1.5rem; color: var(--accent); margin-bottom: 0.5rem; }
-        .update-time { font-size: 0.8rem; color: var(--text-sub); }
-
-        .card {
-            background-color: var(--card-bg);
-            border-radius: 1rem;
-            padding: 1.5rem;
-            margin-bottom: 1rem;
-            box-shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1);
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            transition: transform 0.2s;
-        }
-
-        .card:hover { transform: scale(1.02); }
-
-        .symbol-info { display: flex; flex-direction: column; }
-        .symbol-name { font-size: 1.2rem; font-weight: bold; }
-        .symbol-id { font-size: 0.8rem; color: var(--text-sub); }
-
-        .price-info { text-align: right; }
-        .price { font-size: 1.8rem; font-weight: 800; font-family: 'Courier New', Courier, monospace; }
-        .change { font-size: 0.9rem; font-weight: bold; }
-
-        .up { color: #ff4d4d; }    /* 漲：紅 */
-        .down { color: #00ff88; }  /* 跌：綠 */
-
-        .controls {
-            margin-top: 2rem;
-            display: flex;
-            gap: 1rem;
-            justify-content: center;
-        }
-
-        button {
-            background-color: var(--accent);
-            color: var(--bg-color);
-            border: none;
-            padding: 0.6rem 1.2rem;
-            border-radius: 0.5rem;
-            font-weight: bold;
-            cursor: pointer;
-            transition: opacity 0.2s;
-        }
-
-        button:hover { opacity: 0.8; }
-        .loading { opacity: 0.5; cursor: not-allowed; }
+        body { background: var(--bg); color: var(--text); font-family: sans-serif; display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; }
+        .container { width: 90%; max-width: 420px; text-align: center; }
+        .card { background: var(--card); border-radius: 15px; padding: 20px; margin-bottom: 15px; display: flex; justify-content: space-between; align-items: center; border: 1px solid #334155; }
+        .name { font-weight: bold; font-size: 1.1rem; text-align: left; }
+        .id { color: #94a3b8; font-size: 0.8rem; }
+        .price { font-size: 1.8rem; font-weight: 800; font-family: monospace; }
+        .rate { font-size: 0.9rem; margin-top: 4px; font-weight: bold; }
+        .up { color: var(--up); } .down { color: var(--down); }
+        button { background: var(--accent); color: var(--bg); border: none; width: 100%; padding: 12px; border-radius: 10px; font-weight: bold; cursor: pointer; }
+        .status { font-size: 11px; color: #475569; margin-top: 10px; }
     </style>
 </head>
 <body>
-
 <div class="container">
-    <header>
-        <h1>趨勢觀測站</h1>
-        <div class="update-time" id="last-update">最後更新時間：尚未更新</div>
-    </header>
-
-    <div id="board">
-        <div class="card">
-            <div class="symbol-info">
-                <span class="symbol-name">小那斯達克</span>
-                <span class="symbol-id">NASDAQ Futures (NQ&)</span>
-            </div>
-            <div class="price-info">
-                <div class="price" id="nq-price">----</div>
-                <div class="change" id="nq-change">--%</div>
-            </div>
-        </div>
-
-        <div class="card">
-            <div class="symbol-info">
-                <span class="symbol-name">富台指</span>
-                <span class="symbol-id">FTSE Taiwan Index (STWN&)</span>
-            </div>
-            <div class="price-info">
-                <div class="price" id="tw-price">----</div>
-                <div class="change" id="tw-change">--%</div>
-            </div>
-        </div>
+    <h2 style="color:var(--accent)">趨勢觀測站</h2>
+    <div id="m1nq-box" class="card">
+        <div><div class="name">微型那斯達克</div><div class="id">M1NQ&</div></div>
+        <div style="text-align:right"><div id="m1nq-p" class="price">----</div><div id="m1nq-r" class="rate">--%</div></div>
     </div>
-
-    <div class="controls">
-        <button id="refresh-btn">立即刷新</button>
-        <a href="https://www.wantgoo.com/" target="_blank" style="color:var(--text-sub); font-size:0.8rem; text-decoration:none; align-self:center;">數據來源：玩股網</a>
+    <div id="stwn-box" class="card">
+        <div><div class="name">富台指</div><div class="id">STWN&</div></div>
+        <div style="text-align:right"><div id="stwn-p" class="price">----</div><div id="stwn-r" class="rate">--%</div></div>
     </div>
+    <button id="btn" onclick="update()">立即重新整理</button>
+    <div id="ts" class="status">等待更新...</div>
 </div>
 
 <script>
-    const CONFIG = [
-        { id: 'nq', symbol: 'NQ&', url: 'https://www.wantgoo.com/global/nq&' },
-        { id: 'tw', symbol: 'STWN&', url: 'https://www.wantgoo.com/global/stwn&' }
+async function update() {
+    const btn = document.getElementById('btn');
+    btn.innerText = "讀取中..."; btn.disabled = true;
+    
+    const targets = [
+        {id:'m1nq', url:'https://www.wantgoo.com/global/m1nq&'},
+        {id:'stwn', url:'https://www.wantgoo.com/global/stwn&'}
     ];
 
-    async function fetchPrice(item) {
+    for (let t of targets) {
         try {
-            // 使用 AllOrigins 代理繞過 CORS
-            const proxyUrl = `https://api.allorigins.win/get?url=${encodeURIComponent(item.url)}`;
-            const response = await fetch(proxyUrl);
-            const data = await response.json();
-            
-            // 使用 DOMParser 解析回傳的 HTML 內容
-            const parser = new DOMParser();
-            const doc = parser.parseFromString(data.contents, 'text/html');
-            
-            // 根據玩股網結構抓取價格與漲跌 (此部分若玩股網改版需微調)
-            // 抓取最後價格（通常在 class="price" 或 meta 標籤中）
-            let price = doc.querySelector('.idx-data-price, .price')?.innerText || "不支援抓取";
-            let change = doc.querySelector('.idx-data-percentage, .change')?.innerText || "--%";
-            
-            // 判斷顏色（漲紅跌綠）
-            const isUp = change.includes('+');
-            
-            document.getElementById(`${item.id}-price`).innerText = price;
-            document.getElementById(`${item.id}-change`).innerText = change;
-            document.getElementById(`${item.id}-change`).className = `change ${isUp ? 'up' : 'down'}`;
-            
-        } catch (error) {
-            console.error(`無法獲取 ${item.id} 資料:`, error);
-            document.getElementById(`${item.id}-price`).innerText = "ERR";
+            // 使用不同的代理伺服器接口嘗試繞過限制
+            const proxy = `https://api.allorigins.win/get?url=${encodeURIComponent(t.url + '?t=' + Date.now())}`;
+            const res = await fetch(proxy);
+            const json = await res.json();
+            const doc = new DOMParser().parseFromString(json.contents, 'text/html');
+
+            // 根據你提供的截圖精準抓取屬性
+            const p = doc.querySelector('[c-model="close"], .deal')?.innerText.trim();
+            const r = doc.querySelector('[c-model="changeRate"], .chg-rate')?.innerText.trim();
+            const c = doc.querySelector('[c-model="change"], .chg')?.innerText.trim();
+
+            if (p) {
+                const pEl = document.getElementById(t.id+'-p');
+                const rEl = document.getElementById(t.id+'-r');
+                pEl.innerText = p;
+                rEl.innerText = r;
+                
+                // 判斷漲跌 (截圖顯示負號為跌)
+                const isDown = c.includes('-');
+                pEl.className = `price ${isDown ? 'down' : 'up'}`;
+                rEl.className = `rate ${isDown ? 'down' : 'up'}`;
+            }
+        } catch (e) {
+            document.getElementById(t.id+'-p').innerText = "超時";
         }
     }
-
-    async function updateAll() {
-        const btn = document.getElementById('refresh-btn');
-        btn.innerText = "更新中...";
-        btn.classList.add('loading');
-
-        await Promise.all(CONFIG.map(item => fetchPrice(item)));
-
-        const now = new Date();
-        document.getElementById('last-update').innerText = `最後更新時間：${now.toLocaleTimeString()}`;
-        
-        btn.innerText = "立即刷新";
-        btn.classList.remove('loading');
-    }
-
-    // 初始化與設定自動重新整理
-    document.getElementById('refresh-btn').addEventListener('click', updateAll);
-    updateAll();
-    setInterval(updateAll, 60000); // 每一分鐘更新一次
+    document.getElementById('ts').innerText = "最後更新: " + new Date().toLocaleTimeString();
+    btn.innerText = "立即重新整理"; btn.disabled = false;
+}
+window.onload = update;
+// 每 30 秒自動試一次
+setInterval(update, 30000);
 </script>
-
 </body>
 </html>
