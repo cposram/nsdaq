@@ -3,107 +3,111 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>MNQ & 富台監控 - GitHub 穩定版</title>
+    <title>小那/富台即時看板</title>
     <style>
         :root { --bg: #0d1117; --card: #161b22; --text: #c9d1d9; --up: #f85149; --down: #3fb950; --accent: #58a6ff; }
         body { background: var(--bg); color: var(--text); font-family: sans-serif; display: flex; justify-content: center; align-items: center; min-height: 100vh; margin: 0; }
         .container { width: 95%; max-width: 420px; text-align: center; }
-        .card { background: var(--card); border-radius: 12px; padding: 20px; margin-bottom: 15px; display: flex; justify-content: space-between; align-items: center; border: 1px solid #30363d; }
-        .price { font-size: 1.8rem; font-weight: 800; font-family: monospace; }
-        .change { font-size: 1rem; font-weight: bold; margin-top: 2px; }
+        .card { background: var(--card); border-radius: 12px; padding: 22px; margin-bottom: 15px; display: flex; justify-content: space-between; align-items: center; border: 1px solid #30363d; }
+        .price { font-size: 1.9rem; font-weight: 800; font-family: 'JetBrains Mono', monospace; }
+        .change { font-size: 1rem; font-weight: bold; margin-top: 4px; }
         .up { color: var(--up); } .down { color: var(--down); }
-        button { background: var(--accent); color: white; border: none; width: 100%; padding: 12px; border-radius: 8px; font-weight: bold; cursor: pointer; }
-        .footer { font-size: 11px; color: #484f58; margin-top: 15px; line-height: 1.5; }
+        button { background: var(--accent); color: white; border: none; width: 100%; padding: 14px; border-radius: 10px; font-weight: bold; cursor: pointer; font-size: 1rem; }
+        .status { font-size: 11px; color: #484f58; margin-top: 15px; }
     </style>
 </head>
 <body>
 <div class="container">
-    <h2 style="color:var(--accent)">📊 盤中實時監控</h2>
+    <h2 style="color:var(--accent); letter-spacing: 1px;">📊 盤中實時監控</h2>
     
     <div class="card">
-        <div style="text-align:left"><strong>微型小那</strong><br><small id="mnq-symbol">MNQ=F</small></div>
+        <div style="text-align:left"><strong>微型小那</strong><br><small style="color:#8b949e">MNQ=F (CME)</small></div>
         <div style="text-align:right"><div id="mnq-p" class="price">----</div><div id="mnq-r" class="change">--%</div></div>
     </div>
 
     <div class="card">
-        <div style="text-align:left"><strong>富台指 (SGX)</strong><br><small id="twn-symbol">加載中...</small></div>
+        <div style="text-align:left"><strong>富台指</strong><br><small style="color:#8b949e">Investing.com</small></div>
         <div style="text-align:right"><div id="twn-p" class="price">----</div><div id="twn-r" class="change">--%</div></div>
     </div>
 
-    <button onclick="fetchAll()">立即刷新數據</button>
-    <div class="footer" id="status">GitHub Pages 模式：自動切換代理中...</div>
+    <button id="btn" onclick="fetchAll()">立即刷新數據</button>
+    <div class="status" id="status">GitHub Pages 穩定模式開啟中...</div>
 </div>
 
 <script>
-    // 自動判斷富台指月份代碼 (2月=G, 3月=H...)
-    function getTwnSymbol() {
-        const months = ['F','G','H','J','K','M','N','Q','U','V','X','Z'];
-        const now = new Date();
-        const monthCode = months[now.getMonth()];
-        const yearCode = now.getFullYear().toString().slice(-2);
-        return `TWN-${monthCode}${yearCode}.SI`;
-    }
-
-    async function fetchWithRetry(symbol) {
-        // 嘗試兩個不同的代理，GitHub Pages 較穩定的是 corsproxy.io
-        const proxies = [
-            `https://corsproxy.io/?`,
-            `https://api.allorigins.win/get?url=`
-        ];
-
-        const targetUrl = `https://query1.finance.yahoo.com/v8/finance/chart/${symbol}?interval=1m&range=1d&t=${Date.now()}`;
-
-        for (let proxy of proxies) {
-            try {
-                const finalUrl = proxy.includes('allorigins') ? proxy + encodeURIComponent(targetUrl) : proxy + encodeURIComponent(targetUrl);
-                const res = await fetch(finalUrl);
-                const rawData = await res.json();
-                // allorigins 會包一層 contents，corsproxy 直接回傳
-                const data = rawData.contents ? JSON.parse(rawData.contents) : rawData;
-                return data.chart.result[0].meta;
-            } catch (e) {
-                console.warn(`代理 ${proxy} 失敗，嘗試下一個...`);
-            }
-        }
-        throw new Error("所有代理均失效");
-    }
-
-    async function updateItem(symbol, pId, rId) {
+    async function fetchInvesting() {
+        const url = "https://hk.investing.com/indices/sgx-ftse-taiwan-futures";
+        // 使用目前對 Investing.com 穿透力最強的代理
+        const proxy = `https://api.allorigins.win/get?url=${encodeURIComponent(url + '?t=' + Date.now())}`;
+        
         try {
-            const meta = await fetchWithRetry(symbol);
+            const res = await fetch(proxy);
+            const data = await res.json();
+            const parser = new DOMParser();
+            const doc = parser.parseFromString(data.contents, 'text/html');
+
+            // 精準鎖定 Investing.com 的價格與漲跌標籤
+            const price = doc.querySelector('[data-test="instrument-price-last"]')?.innerText;
+            const changePercent = doc.querySelector('[data-test="instrument-price-change-percent"]')?.innerText;
+            
+            if (price) {
+                const pEl = document.getElementById('twn-p');
+                const rEl = document.getElementById('twn-r');
+                pEl.innerText = price;
+                rEl.innerText = changePercent;
+                
+                // 判斷顏色
+                const isDown = changePercent.includes('-');
+                pEl.className = 'price ' + (isDown ? 'down' : 'up');
+                rEl.className = 'change ' + (isDown ? 'down' : 'up');
+                return true;
+            }
+        } catch (e) { console.error("Investing 抓取失敗"); }
+        return false;
+    }
+
+    async function fetchYahoo(symbol, pId, rId) {
+        try {
+            const url = `https://corsproxy.io/?${encodeURIComponent('https://query1.finance.yahoo.com/v8/finance/chart/' + symbol + '?t=' + Date.now())}`;
+            const res = await fetch(url);
+            const data = await res.json();
+            const meta = data.chart.result[0].meta;
+            
             const price = meta.regularMarketPrice;
-            const prevClose = meta.chartPreviousClose;
-            const diff = (price - prevClose).toFixed(2);
-            const percent = ((diff / prevClose) * 100).toFixed(2);
+            const diff = (price - meta.chartPreviousClose).toFixed(2);
+            const percent = ((diff / meta.chartPreviousClose) * 100).toFixed(2);
 
             const pEl = document.getElementById(pId);
             const rEl = document.getElementById(rId);
-
-            pEl.innerText = price.toLocaleString(undefined, {minimumFractionDigits: 2});
+            pEl.innerText = price.toLocaleString();
             rEl.innerText = `${diff > 0 ? '+' : ''}${diff} (${percent}%)`;
             
             const colorClass = diff >= 0 ? 'up' : 'down';
             pEl.className = 'price ' + colorClass;
             rEl.className = 'change ' + colorClass;
-        } catch (e) {
-            document.getElementById(pId).innerText = "ERR";
-        }
+        } catch (e) { document.getElementById(pId).innerText = "ERR"; }
     }
 
     async function fetchAll() {
-        document.getElementById('status').innerText = "數據同步中...";
-        const twnSymbol = getTwnSymbol();
-        document.getElementById('twn-symbol').innerText = twnSymbol;
+        const btn = document.getElementById('btn');
+        btn.innerText = "同步中..."; btn.disabled = true;
 
-        await Promise.all([
-            updateItem('MNQ=F', 'mnq-p', 'mnq-r'),
-            updateItem(twnSymbol, 'twn-p', 'twn-r')
-        ]);
+        // 1. 抓取小那 (Yahoo)
+        await fetchYahoo('MNQ=F', 'mnq-p', 'mnq-r');
+
+        // 2. 抓取富台指 (優先 Investing，失敗則備援 Yahoo)
+        const success = await fetchInvesting();
+        if (!success) {
+            console.log("Investing 被擋，切換至 Yahoo 備援...");
+            await fetchYahoo('TWN-G26.SI', 'twn-p', 'twn-r');
+        }
+
         document.getElementById('status').innerText = "最後更新: " + new Date().toLocaleTimeString();
+        btn.innerText = "立即刷新數據"; btn.disabled = false;
     }
 
     window.onload = fetchAll;
-    setInterval(fetchAll, 30000); // 30秒自動更新
+    setInterval(fetchAll, 20000); // 20秒自動更新
 </script>
 </body>
 </html>
